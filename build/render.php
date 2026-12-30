@@ -6,9 +6,9 @@
 $password = isset($attributes['password']) ? $attributes['password'] : '';
 $locked_message = isset($attributes['lockedMessage']) ? $attributes['lockedMessage'] : 'このコンテンツはパスワードで保護されています。';
 $content = isset($attributes['content']) ? $attributes['content'] : '';
-$link_url = isset($attributes['linkUrl']) ? $attributes['linkUrl'] : '';
-$link_text = isset($attributes['linkText']) ? $attributes['linkText'] : '詳細を見る';
-$link_target = isset($attributes['linkTarget']) ? $attributes['linkTarget'] : '_self';
+$link_url = isset($attributes['linkUrl']) ? esc_url_raw($attributes['linkUrl'], array('http', 'https', 'mailto', 'tel')) : '';
+$link_text = isset($attributes['linkText']) ? sanitize_text_field($attributes['linkText']) : '詳細を見る';
+$link_target = (isset($attributes['linkTarget']) && '_blank' === $attributes['linkTarget']) ? '_blank' : '_self';
 
 // Encode content as UTF-8 safe base64
 $content_for_encryption = '';

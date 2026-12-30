@@ -40,6 +40,22 @@ function decodeBase64(base64) {
 	}
 }
 
+// Allow only http(s), mailto and tel links (blocks javascript:, data:, etc.)
+function sanitizeLinkUrl(url) {
+	if (!url || typeof url !== 'string' || url.trim() === '') {
+		return '';
+	}
+	try {
+		const parsed = new URL(url.trim(), window.location.href);
+		if (['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)) {
+			return parsed.href;
+		}
+	} catch (e) {
+		// Invalid URL
+	}
+	return '';
+}
+
 // Initialize all password-protected blocks
 function initPasswordProtection() {
 	const blocks = document.querySelectorAll('.wp-block-telex-password-protected-content');
@@ -107,30 +123,41 @@ function initPasswordProtection() {
 					}
 				}
 				
-				// Build unlocked content HTML
-				let unlockedHTML = '<div class="password-protected-content__unlocked">';
-				unlockedHTML += '<div class="password-protected-content__content">' + content + '</div>';
+				// Build unlocked content (content is sanitized server-side with wp_kses_post)
+				const unlocked = document.createElement('div');
+				unlocked.className = 'password-protected-content__unlocked';
+				const contentDiv = document.createElement('div');
+				contentDiv.className = 'password-protected-content__content';
+				contentDiv.innerHTML = content;
+				unlocked.appendChild(contentDiv);
 				
-				// Add link button if URL is provided
-				if (linkUrl && linkUrl.trim() !== '') {
-					const safeUrl = linkUrl.replace(/"/g, '&quot;');
-					const safeTarget = linkTarget || '_self';
-					const safeText = linkText || '詳細を見る';
-					const rel = safeTarget === '_blank' ? ' rel="noopener noreferrer"' : '';
-					const externalIcon = safeTarget === '_blank' ? '<span class="dashicon dashicons dashicons-external"></span>' : '';
-					
-					unlockedHTML += '<div class="password-protected-content__link">';
-					unlockedHTML += '<a href="' + safeUrl + '" class="password-protected-content__link-button" target="' + safeTarget + '"' + rel + '>';
-					unlockedHTML += '<span class="dashicon dashicons dashicons-admin-links"></span>';
-					unlockedHTML += safeText;
-					unlockedHTML += externalIcon;
-					unlockedHTML += '</a>';
-					unlockedHTML += '</div>';
+				// Add link button if URL is provided and uses a safe scheme
+				const safeUrl = sanitizeLinkUrl(linkUrl);
+				if (safeUrl) {
+					const isBlank = linkTarget === '_blank';
+					const linkWrap = document.createElement('div');
+					linkWrap.className = 'password-protected-content__link';
+					const anchor = document.createElement('a');
+					anchor.href = safeUrl;
+					anchor.className = 'password-protected-content__link-button';
+					anchor.target = isBlank ? '_blank' : '_self';
+					if (isBlank) {
+						anchor.rel = 'noopener noreferrer';
+					}
+					const linkIcon = document.createElement('span');
+					linkIcon.className = 'dashicon dashicons dashicons-admin-links';
+					anchor.appendChild(linkIcon);
+					anchor.appendChild(document.createTextNode(linkText || '詳細を見る'));
+					if (isBlank) {
+						const externalIcon = document.createElement('span');
+						externalIcon.className = 'dashicon dashicons dashicons-external';
+						anchor.appendChild(externalIcon);
+					}
+					linkWrap.appendChild(anchor);
+					unlocked.appendChild(linkWrap);
 				}
 				
-				unlockedHTML += '</div>';
-				
-				block.innerHTML = unlockedHTML;
+				block.replaceChildren(unlocked);
 				block.classList.add('is-unlocked');
 				
 			} catch (error) {
