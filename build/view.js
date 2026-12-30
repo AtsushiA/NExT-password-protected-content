@@ -1,44 +1,59 @@
 (()=>{
 /**
- * Client-side password protection with decryption
+ * Client-side password protection with AES-256-GCM decryption (PBKDF2-SHA256 key)
  */
 
-// Hash password for verification
-async function hashPassword(password) {
-	const encoder = new TextEncoder();
-	const data = encoder.encode(password);
-	const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-	const hashArray = Array.from(new Uint8Array(hashBuffer));
-	return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+// Decode base64 to bytes
+function base64ToBytes(base64) {
+	if (!base64 || typeof base64 !== 'string') {
+		throw new Error('Invalid base64 input');
+	}
+	const binaryString = atob(base64.trim().replace(/\s/g, ''));
+	const bytes = new Uint8Array(binaryString.length);
+	for (let i = 0; i < binaryString.length; i++) {
+		bytes[i] = binaryString.charCodeAt(i);
+	}
+	return bytes;
 }
 
-// Decode base64 with UTF-8 support
-function decodeBase64(base64) {
-	try {
-		// Validate base64 string
-		if (!base64 || typeof base64 !== 'string') {
-			throw new Error('Invalid base64 input');
-		}
-		
-		// Clean the base64 string
-		const cleanBase64 = base64.trim().replace(/\s/g, '');
-		
-		// Decode base64 to binary string
-		const binaryString = atob(cleanBase64);
-		
-		// Convert binary string to byte array
-		const bytes = new Uint8Array(binaryString.length);
-		for (let i = 0; i < binaryString.length; i++) {
-			bytes[i] = binaryString.charCodeAt(i);
-		}
-		
-		// Decode UTF-8 bytes to string
-		const decoder = new TextDecoder('utf-8');
-		return decoder.decode(bytes);
-	} catch (error) {
-		console.error('Decode error:', error);
-		throw new Error('コンテンツのデコードに失敗しました');
+// Parse the encrypted payload produced by render.php
+function parsePayload(payloadBase64) {
+	const payload = JSON.parse(new TextDecoder('utf-8').decode(base64ToBytes(payloadBase64)));
+	const iterations = Number(payload.i);
+	if (payload.v !== 1 || !Number.isInteger(iterations) || iterations < 100000 || iterations > 5000000) {
+		throw new Error('Unsupported payload');
 	}
+	return {
+		iterations,
+		salt: base64ToBytes(payload.s),
+		iv: base64ToBytes(payload.n),
+		ciphertext: base64ToBytes(payload.c),
+	};
+}
+
+// Derive the AES-GCM key from the password (PBKDF2-SHA256) and decrypt.
+// A wrong password fails GCM authentication and throws.
+async function decryptPayload(payload, password) {
+	const baseKey = await crypto.subtle.importKey(
+		'raw',
+		new TextEncoder().encode(password),
+		'PBKDF2',
+		false,
+		['deriveKey']
+	);
+	const key = await crypto.subtle.deriveKey(
+		{ name: 'PBKDF2', salt: payload.salt, iterations: payload.iterations, hash: 'SHA-256' },
+		baseKey,
+		{ name: 'AES-GCM', length: 256 },
+		false,
+		['decrypt']
+	);
+	const plainBuffer = await crypto.subtle.decrypt(
+		{ name: 'AES-GCM', iv: payload.iv, tagLength: 128 },
+		key,
+		payload.ciphertext
+	);
+	return JSON.parse(new TextDecoder('utf-8').decode(plainBuffer));
 }
 
 // Allow only http(s), mailto and tel links (blocks javascript:, data:, etc.)
@@ -66,11 +81,9 @@ function initPasswordProtection() {
 		const input = block.querySelector('.password-protected-content__input');
 		const button = block.querySelector('.password-protected-content__button');
 		const errorDiv = block.querySelector('.password-protected-content__error');
-		const contentBase64 = block.dataset.content;
-		const passwordHash = block.dataset.passwordHash;
-		const linkDataBase64 = block.dataset.linkData;
+		const payloadBase64 = block.dataset.payload;
 		
-		if (!form || !contentBase64 || !passwordHash) {
+		if (!form || !payloadBase64) {
 			console.warn('Password protected block missing required data:', block);
 			continue;
 		}
@@ -93,35 +106,17 @@ function initPasswordProtection() {
 			}
 			
 			try {
-				// Verify password by comparing hashes
-				const inputHash = await hashPassword(password);
+				// Decrypt (fails if the password is wrong)
+				const data = await decryptPayload(parsePayload(payloadBase64), password);
+				const content = typeof data.content === 'string' ? data.content : '';
 				
-				if (inputHash !== passwordHash) {
-					throw new Error('Invalid password');
-				}
-				
-				// Password is correct, decode and show content
-				const content = decodeBase64(contentBase64);
-				
-				if (!content) {
-					throw new Error('Empty content');
-				}
-				
-				// Decode link data if available
 				let linkUrl = '';
 				let linkText = '';
 				let linkTarget = '_self';
-				
-				if (linkDataBase64 && linkDataBase64.trim() !== '') {
-					try {
-						const linkDataJson = decodeBase64(linkDataBase64);
-						const linkData = JSON.parse(linkDataJson);
-						linkUrl = linkData.url || '';
-						linkText = linkData.text || '詳細を見る';
-						linkTarget = linkData.target || '_self';
-					} catch (linkError) {
-						console.warn('Failed to decode link data:', linkError);
-					}
+				if (data.link && typeof data.link === 'object') {
+					linkUrl = typeof data.link.url === 'string' ? data.link.url : '';
+					linkText = typeof data.link.text === 'string' ? data.link.text : '詳細を見る';
+					linkTarget = data.link.target === '_blank' ? '_blank' : '_self';
 				}
 				
 				// Build unlocked content (content is sanitized server-side with wp_kses_post)
