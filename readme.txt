@@ -4,7 +4,7 @@
 Contributors:      WordPress Telex
 Tags:              block, password, protection, security, private
 Tested up to:      6.8
-Stable tag:        0.1.5
+Stable tag:        0.1.6
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,9 @@ No. As of version 0.1.4, link information (URL, text, and target) is encrypted t
 3. The unlocked content after password entry
 
 == Changelog ==
+
+= 0.1.6 =
+* Build: build を本番ビルドで再生成（view.js を圧縮）
 
 = 0.1.5 =
 * Security: Escape the block wrapper attributes in render.php with wp_kses_data() (Plugin Check).
