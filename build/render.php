@@ -32,7 +32,7 @@ if ('' !== $password && ('' !== $content || '' !== $link_url)) {
 }
 
 ?>
-<div <?php echo get_block_wrapper_attributes(); ?>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes() ); ?>
 	data-payload="<?php echo esc_attr($encrypted_payload); ?>">
 	<div class="password-protected-content__locked">
 		<div class="password-protected-content__icon">🔒</div>
