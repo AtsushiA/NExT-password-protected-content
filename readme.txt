@@ -4,7 +4,7 @@
 Contributors:      WordPress Telex
 Tags:              block, password, protection, security, private
 Tested up to:      6.8
-Stable tag:        0.1.3
+Stable tag:        0.1.4
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,7 +26,7 @@ Password Protected Content is a powerful WordPress block that allows you to hide
 * Beautiful gradient-styled link buttons
 * Enhanced UTF-8 encoding support for multilingual content
 * Robust error handling and validation
-* Link data is also encoded to prevent source code exposure
+* Link data is also encrypted together with the content
 
 Perfect for membership sites, private content, exclusive materials, or any content you want to restrict access to without complex authentication systems.
 
@@ -68,7 +68,7 @@ The link button uses a beautiful gradient design by default. You can further cus
 
 = Is the link information visible in the page source? =
 
-No. As of version 0.1.3, link information (URL, text, and target) is encoded in base64 format and only decoded after the correct password is entered, preventing easy exposure in the HTML source code.
+No. As of version 0.1.4, link information (URL, text, and target) is encrypted together with the protected content (AES-256-GCM) and can only be decrypted with the correct password.
 
 == Screenshots ==
 
@@ -77,6 +77,12 @@ No. As of version 0.1.3, link information (URL, text, and target) is encoded in 
 3. The unlocked content after password entry
 
 == Changelog ==
+
+= 0.1.4 =
+* Security (Critical): Protected content and link data were only base64-encoded and readable from the HTML source without the password. They are now encrypted server-side with AES-256-GCM using a PBKDF2-SHA256 key (600,000 iterations, random salt) and decrypted in the browser with the Web Crypto API
+* Security: The unsalted SHA-256 password hash is no longer output in the HTML
+* Security (High): Fixed XSS in the link button (javascript: URLs and attribute injection via target). Link URL, text and target are now sanitized and the button is built with DOM APIs
+* Security (Low): Added a direct-access (ABSPATH) guard to render.php
 
 = 0.1.3 =
 * Security Enhancement: Link data (URL, text, target) is now encoded in base64 format
