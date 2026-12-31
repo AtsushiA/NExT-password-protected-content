@@ -44,7 +44,7 @@ Perfect for membership sites, private content, exclusive materials, or any conte
 
 = Is the content secure? =
 
-The content is encrypted using AES encryption with your password as the key. While this provides good protection against casual viewing of the source code, for highly sensitive content, consider additional server-side protection.
+The content (and the optional link) is encrypted with AES-256-GCM using a key derived from your password with PBKDF2-SHA256 (600,000 iterations, random salt). Neither the content nor a password hash appears in the HTML. Anyone can still download the encrypted data and try to guess the password offline, so use a long, hard-to-guess password. Decryption uses the browser's Web Crypto API, which requires HTTPS (or localhost). For highly sensitive content, consider additional server-side protection.
 
 = Does this work on static sites? =
 
