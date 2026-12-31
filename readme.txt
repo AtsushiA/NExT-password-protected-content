@@ -4,7 +4,7 @@
 Contributors:      WordPress Telex
 Tags:              block, password, protection, security, private
 Tested up to:      6.8
-Stable tag:        0.1.4
+Stable tag:        0.1.5
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,10 @@ No. As of version 0.1.4, link information (URL, text, and target) is encrypted t
 3. The unlocked content after password entry
 
 == Changelog ==
+
+= 0.1.5 =
+* Security: Escape the block wrapper attributes in render.php with wp_kses_data() (Plugin Check).
+* Dev: Add GitHub Actions CI (PHP syntax check, build, activation test and Plugin Check).
 
 = 0.1.4 =
 * Security (Critical): Protected content and link data were only base64-encoded and readable from the HTML source without the password. They are now encrypted server-side with AES-256-GCM using a PBKDF2-SHA256 key (600,000 iterations, random salt) and decrypted in the browser with the Web Crypto API
